@@ -1,0 +1,77 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>Kruze AI Sales Coach</title>
+</head>
+<body>
+  <h1>🎙️ Kruze AI Sales Coach</h1>
+
+  <button id="start">Start Recording</button>
+  <button id="stop" disabled>Stop Recording</button>
+  <p id="status">Press "Start Recording" to begin</p>
+  <p><strong>Bot Response:</strong> <span id="response"></span></p>
+
+  <script>
+    let mediaRecorder;
+    let audioChunks = [];
+
+    const startBtn = document.getElementById("start");
+    const stopBtn = document.getElementById("stop");
+    const statusText = document.getElementById("status");
+    const responseEl = document.getElementById("response");
+
+    startBtn.onclick = async () => {
+      const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+      mediaRecorder = new MediaRecorder(stream);
+      audioChunks = [];
+
+      mediaRecorder.ondataavailable = event => {
+        audioChunks.push(event.data);
+      };
+
+      mediaRecorder.onstop = async () => {
+        const audioBlob = new Blob(audioChunks, { type: "audio/wav" });
+        const formData = new FormData();
+        formData.append("audio", audioBlob, "recording.wav");
+
+        statusText.textContent = "⏳ Processing audio...";
+        responseEl.textContent = "";
+
+        try {
+          const response = await fetch("https://kruze-ai-sales-coach.onrender.com/process-audio", {
+            method: "POST",
+            body: formData
+          });
+
+          const data = await response.json();
+          if (data && data.reply) {
+            responseEl.textContent = data.reply;
+            statusText.textContent = "✅ Response received.";
+          } else {
+            responseEl.textContent = "No reply received.";
+            statusText.textContent = "⚠️ Failed to get reply.";
+          }
+        } catch (error) {
+          console.error("Error:", error);
+          statusText.textContent = "❌ Error sending audio.";
+          responseEl.textContent = "Something went wrong.";
+        }
+      };
+
+      mediaRecorder.start();
+      startBtn.disabled = true;
+      stopBtn.disabled = false;
+      statusText.textContent = "🎤 Recording...";
+    };
+
+    stopBtn.onclick = () => {
+      mediaRecorder.stop();
+      startBtn.disabled = false;
+      stopBtn.disabled = true;
+      statusText.textContent = "⏹️ Stopped recording";
+    };
+  </script>
+</body>
+</html>
